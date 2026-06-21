@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHAPPNO VPS - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary: #00ff00; --bg: #000; --card: #0a0a0a; }
+        body { background: var(--bg); color: var(--primary); font-family: monospace; }
+        .card-bg { background: var(--card); border: 1px solid #222; border-radius: 12px; }
+        .status-running { color: #00ff00; }
+        .status-stopped { color: #ff0000; }
+        #log-container { background: #000; border: 1px solid var(--primary); height: 200px; overflow-y: auto; padding: 10px; font-size: 12px; }
+    </style>
+</head>
+<body class="p-4">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-xl font-bold">SHAPPNO VPS</h1>
+        <div class="text-xs">CPU: <span id="cpu">0</span>% | RAM: <span id="ram">0</span>%</div>
+    </div>
+
+    <!-- সার্ভার লিস্ট -->
+    <div id="servers" class="space-y-4 mb-20">
+        <p class="text-center opacity-50">No servers deployed yet.</p>
+    </div>
+
+    <!-- লগ দেখার বক্স (ভিডিওর মতো) -->
+    <div id="log-view" class="hidden fixed bottom-20 left-4 right-4 z-50">
+        <div class="card-bg p-2">
+            <div class="flex justify-between text-xs mb-1">
+                <span>CONSOLE LOG</span>
+                <button onclick="closeLogs()">[X]</button>
+            </div>
+            <pre id="log-container">Waiting for logs...</pre>
+        </div>
+    </div>
+
+    <!-- অ্যাড বাটন -->
+    <button onclick="toggleModal(true)" class="fixed bottom-6 right-6 bg-green-500 text-black w-12 h-12 rounded-full text-2xl font-bold shadow-lg">+</button>
+
+    <!-- নতুন সার্ভার মডেল -->
+    <div id="modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4">
+        <div class="card-bg p-6 w-full max-w-sm">
+            <h2 class="mb-4">Deploy New Server</h2>
+            <form action="/create_server" method="POST" enctype="multipart/form-data" class="space-y-4">
+                <input type="text" name="server_name" placeholder="Name" class="w-full bg-black border border-gray-700 p-2 text-white" required>
+                <input type="text" name="start_command" placeholder="python3 main.py" class="w-full bg-black border border-gray-700 p-2 text-white" required>
+                <input type="file" name="file" class="text-xs" required>
+                <button type="submit" class="w-full bg-green-500 text-black font-bold py-2">CREATE & START</button>
+            </form>
+            <button onclick="toggleModal(false)" class="w-full mt-2 text-xs opacity-50">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        function toggleModal(s) { document.getElementById('modal').classList.toggle('hidden', !s); }
+        
+        function loadServers() {
+            fetch('/list_servers').then(res => res.json()).then(data => {
+                const container = document.getElementById('servers');
+                container.innerHTML = data.length ? '' : '<p class="text-center opacity-50">No servers deployed yet.</p>';
+                data.forEach(s => {
+                    container.innerHTML += `
+                        <div class="card-bg p-4 flex justify-between items-center">
+                            <div>
+                                <div class="font-bold">${s.name}</div>
+                                <div class="text-[10px] ${s.status === 'running' ? 'status-running' : 'status-stopped'}">${s.status.toUpperCase()}</div>
+                            </div>
+                            <button onclick="showLogs('${s.id}')" class="text-xl"><i class="fas fa-eye"></i></button>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        let logInterval;
+        function showLogs(id) {
+            document.getElementById('log-view').classList.remove('hidden');
+            if(logInterval) clearInterval(logInterval);
+            logInterval = setInterval(() => {
+                fetch('/get_logs/' + id).then(res => res.json()).then(data => {
+                    const logBox = document.getElementById('log-container');
+                    logBox.innerText = data.logs;
+                    logBox.scrollTop = logBox.scrollHeight;
+                });
+            }, 2000);
+        }
+
+        function closeLogs() {
+            document.getElementById('log-view').classList.add('hidden');
+            clearInterval(logInterval);
+        }
+
+        setInterval(loadServers, 5000);
+        loadServers();
+    </script>
+</body>
+              </html>
